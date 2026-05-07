@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "meta": {
+    "corpus_size": 100,
+    "default_quality": 75,
+    "environment": "Chrome 130 desktop, M-series Mac, warm WASM cache",
+    "variance_note": "Per-image variance is typically ±15%. Values below are medians.",
+    "measured_at": "2026-05",
+    "production_implementation": "https://convertilo.io"
+  },
+  "results": {
+    "jpeg_mozjpeg": {
+      "engine": "MozJPEG via @jsquash/jpeg",
+      "mode": "lossy",
+      "quality": 75,
+      "median_reduction_pct": 53,
+      "notes": "Competitive with server-side TinyPNG."
+    },
+    "png_imagequant": {
+      "engine": "imagequant + @jsquash/png",
+      "mode": "lossy (palette quantization)",
+      "quality": 75,
+      "median_reduction_pct": 75,
+      "notes": "Quantize before encoding; do NOT use this branch when quality=100."
+    },
+    "png_oxipng": {
+      "engine": "OxiPNG via @jsquash/png",
+      "mode": "lossless",
+      "quality": 100,
+      "median_reduction_pct": null,
+      "notes": "Highly variable; depends on whether input was already optimized."
+    },
+    "webp_libwebp_reencode": {
+      "engine": "libwebp via @jsquash/webp",
+      "mode": "lossy re-encode",
+      "quality": 75,
+      "median_reduction_pct": 17,
+      "notes": "Re-encoding already-optimized WebP is weak. Tuning method/pass/sns_strength/use_sharp_yuv yields <1% extra."
+    },
+    "avif_libavif": {
+      "engine": "libavif via @jsquash/avif",
+      "mode": "lossy",
+      "quality": 75,
+      "speed": 6,
+      "median_reduction_pct": 59,
+      "notes": "Best size/quality ratio of the lossy formats here. Beware: decode returns null silently on bad input — wrap with throw."
+    },
+    "gif_static_gifsicle": {
+      "engine": "gifsicle-wasm-browser",
+      "mode": "static -O3 --lossy",
+      "median_reduction_pct": 75,
+      "notes": "Pass File→File; do NOT round-trip via ImageData."
+    },
+    "gif_animated_gifsicle": {
+      "engine": "gifsicle-wasm-browser",
+      "mode": "animated, all frames preserved",
+      "median_reduction_pct": 27,
+      "notes": "Optimization, not frame culling."
+    },
+    "svg_svgo": {
+      "engine": "SVGO v4 browser bundle",
+      "mode": "multipass",
+      "median_reduction_pct": 42,
+      "notes": "XML transform, not raster. Fastest in the table."
+    }
+  },
+  "anti_patterns": [
+    {
+      "pattern": "Using imagequant before WebP encoding",
+      "outcome": "Compression DROPS from -17% to -12% due to dither noise interacting with libwebp's perceptual model.",
+      "fix": "Use imagequant only with PNG."
+    },
+    {
+      "pattern": "Funneling PNG quality=100 through imagequant",
+      "outcome": "Path is silently destructive.",
+      "fix": "Branch: quality<100 → imagequant + @jsquash/png; quality=100 → @jsquash/png + OxiPNG."
+    },
+    {
+      "pattern": "Decoding GIF to ImageData and re-encoding frame-by-frame",
+      "outcome": "Frame loss or larger output.",
+      "fix": "gifsicle-wasm-browser File→File with --lossy -O3."
+    },
+    {
+      "pattern": "webpack asyncWebAssembly: true with @jsquash",
+      "outcome": "Codec init fails at runtime.",
+      "fix": "Copy .wasm files to public/wasm and let codecs fetch them."
+    },
+    {
+      "pattern": "Tuning libwebp method/pass/sns_strength on already-optimized WebP",
+      "outcome": "<1% improvement, hours wasted.",
+      "fix": "Move on. Real WebP wins come from converting from a different source format."
+    }
+  ]
+}
